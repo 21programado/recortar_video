@@ -1,0 +1,88 @@
+instalo: pip install yt-dlp moviepy
+
+necesito ffmpeg:  (Windows: winget install Gyan.FFmpeg) y (Linux (Ubuntu/Debian): sudo apt install ffmpeg)
+
+codigo python (debo editar los rangos de tiempo a recortar del video original):
+
+import os
+import yt_dlp
+from moviepy import VideoFileClip, concatenate_videoclips
+
+# --- CONFIGURACIÓN ---
+url = "https://youtube.com"
+video_descargado = "temp_video_completo.mp4"
+video_salida = "video_recortado_final.mp4"
+
+# Define aquí tus fragmentos en formato ("MM:SS", "MM:SS") o ("HH:MM:SS", "HH:MM:SS")
+rangos = [
+    ("00:15", "00:42"),  # Fragmento 1: del segundo 15 al 42
+    ("02:10", "02:35"),  # Fragmento 2: del minuto 2:10 al 2:35
+    ("05:00", "05:48"),  # Fragmento 3: del minuto 5:00 al 5:48
+    ("08:30", "09:12"),  # Fragmento 4: del minuto 8:30 al 9:12
+]
+
+# --- 1. DESCARGAR EL VIDEO ---
+print("Descargando video original...")
+ydl_opts = {
+    'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+    'outtmpl': video_descargado,
+    'merge_output_format': 'mp4',
+    'quiet': False,
+}
+
+with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+    ydl.download([url])
+
+# --- 2. RECORTAR Y UNIR FRAGMENTOS ---
+print("Recortando y uniendo fragmentos...")
+video = VideoFileClip(video_descargado)
+clips = []
+
+for inicio, fin in rangos:
+    # subclipped acepta directamente textos como "02:10" en MoviePy v2+
+    clip = video.subclipped(inicio, fin)
+    clips.append(clip)
+
+video_final = concatenate_videoclips(clips)
+
+# Exportar el resultado final
+video_final.write_videofile(
+    video_salida,
+    codec="libx264",
+    audio_codec="aac",
+    temp_audiofile="temp-audio.m4a",
+    remove_temp=True
+)
+
+# --- 3. LIMPIEZA ---
+video.close()
+video_final.close()
+for c in clips:
+    c.close()
+
+# Opcional: borra el video completo de 10 minutos para no ocupar espacio
+if os.path.exists(video_descargado):
+    os.remove(video_descargado)
+
+print(f"¡Listo! Video guardado como: {video_salida}")
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+Si ocurre falla en la descarga por restricciones del video original:
+
+Solución en 2 pasos (en Windows)
+
+
+Paso 1: Instalar Deno y actualizar yt-dlp con los scripts EJS
+
+Abre tu terminal (CMD o PowerShell) y ejecuta estos dos comandos:
+1. Instala Deno (es el motor de JavaScript recomendado y yt-dlp lo detecta automáticamente):
+
+winget install DenoLand.Deno
+
+Importante: Cierra la terminal y ábrela de nuevo después de instalar Deno para que Windows reconozca el nuevo comando.
+
+Paso 2: Instala la versión completa de yt-dlp (que incluye el paquete yt-dlp-ejs necesario para resolver los bloqueos):
+
+pip install -U "yt-dlp[default]"
+
